@@ -178,6 +178,7 @@
     await scoreAll();
     buildTypeFilter();
     buildWhereFilter();
+    buildVaultFilters();
     show('inv');
     render();
   }
@@ -278,6 +279,24 @@
       types.map(t => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
   }
 
+  // Slot, damage type and ammo, like the game's vault filters. Hidden until the data has them.
+  const VAULT_ORDER = {
+    slot: ['Kinetic', 'Energy', 'Power'],
+    element: ['Kinetic', 'Arc', 'Solar', 'Void', 'Stasis', 'Strand'],
+    ammo: ['Primary', 'Special', 'Heavy'],
+  };
+  const VAULT_ANY = { slot: 'Any slot', element: 'Any damage', ammo: 'Any ammo' };
+  function buildVaultFilters() {
+    for (const k of Object.keys(VAULT_ORDER)) {
+      const sel = $(`#f-${k}`);
+      const cur = sel.value;
+      const have = new Set(state.items.map(x => x.ctx.w[k]).filter(Boolean));
+      const vals = VAULT_ORDER[k].filter(v => have.has(v));
+      sel.innerHTML = `<option value="">${VAULT_ANY[k]}</option>` + vals.map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
+      document.querySelector(`[data-vf="${k}"]`).hidden = !vals.length;
+    }
+  }
+
   // Location: anywhere, all characters, one character, or the vault (Postmaster has its own filter)
   function buildWhereFilter() {
     const sel = $('#f-where');
@@ -307,6 +326,7 @@
     const term = $('#f-name').value.trim().toLowerCase();
     const type = $('#f-type').value;
     const where = $('#f-where').value;
+    const slot = $('#f-slot').value, element = $('#f-element').value, ammo = $('#f-ammo').value;
     const dupes = $('#f-dupes').checked;
     const shard = $('#f-shard').checked;
     const sort = $('#f-sort').value;
@@ -321,6 +341,9 @@
       (!term || x.ctx.w.name.toLowerCase().includes(term)) &&
       (!type || x.ctx.w.type === type) &&
       inWhere(x, where) &&
+      (!slot || x.ctx.w.slot === slot) &&
+      (!element || x.ctx.w.element === element) &&
+      (!ammo || x.ctx.w.ammo === ammo) &&
       (!dupes || x.copies > 1) &&
       (!post || x.postmaster) &&
       (!favOnly || favs.has(x.id)) &&
@@ -495,7 +518,7 @@
     await scoreAll();
     render();
   }));
-  ['#f-name', '#f-type', '#f-where', '#f-sort', '#f-dupes', '#f-shard', '#f-post', '#f-fav'].forEach(sel =>
+  ['#f-name', '#f-type', '#f-slot', '#f-element', '#f-ammo', '#f-where', '#f-sort', '#f-dupes', '#f-shard', '#f-post', '#f-fav'].forEach(sel =>
     $(sel).addEventListener(sel === '#f-name' ? 'input' : 'change', render));
 
   start();

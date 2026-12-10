@@ -61,10 +61,102 @@
     }).join('');
     $('#by-type').hidden = !types.length;
 
+    renderBrowse();
+
     // Banner art for the top of the page: the most used gun's in-game screenshot
     fetch(`/data/w/${encodeURIComponent(top[0].id)}.json`).then(r => (r.ok ? r.json() : null)).then(w => {
       if (w?.screenshot) $('#empty').style.setProperty('--shot', `url("${BUNGIE + w.screenshot}")`);
     }).catch(() => {});
+  }
+
+  // ---------- Find a weapon: vault-style filters over every gun ----------
+  const ORDER = {
+    s: ['Kinetic', 'Energy', 'Power'],
+    e: ['Kinetic', 'Arc', 'Solar', 'Void', 'Stasis', 'Strand'],
+    a: ['Primary', 'Special', 'Heavy'],
+  };
+  const browse = { s: '', e: '', a: '', shown: 24 };
+  const BROWSE_KEY = 'rs-browse';
+
+  function renderBrowse() {
+    const all = state.index;
+    if (!all.some(w => w.s || w.e || w.a)) return; // older data without these fields
+    try { Object.assign(browse, JSON.parse(localStorage.getItem(BROWSE_KEY)) || {}, { shown: 24 }); } catch {}
+    $('#browse').hidden = false;
+
+    // Filter chips, only for values that exist in the data
+    for (const f of ['s', 'e', 'a']) {
+      const g = document.querySelector(`.b-group[data-f="${f}"]`);
+      const have = new Set(all.map(w => w[f]).filter(Boolean));
+      const vals = ORDER[f].filter(v => have.has(v));
+      g.querySelectorAll('button').forEach(b => b.remove());
+      g.insertAdjacentHTML('beforeend', vals.map(v =>
+        `<button type="button" class="b-chip" data-v="${esc(v)}"${f === 'e' ? ` data-el="${esc(v)}"` : ''} aria-pressed="false">${esc(v)}</button>`).join(''));
+      g.hidden = !vals.length;
+      g.onclick = e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        browse[f] = browse[f] === b.dataset.v ? '' : b.dataset.v;
+        browse.shown = 24;
+        drawBrowse();
+      };
+    }
+    const fill = (sel, vals, label) => {
+      const cur = sel.value;
+      sel.innerHTML = `<option value="">${label}</option>` + vals.map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('');
+    };
+    fill($('#b-type'), [...new Set(all.map(w => w.type))].sort(), 'All types');
+    $('#b-type').value = browse.type || '';
+    $('#b-sort').value = browse.sort || 'all';
+    ['#b-type', '#b-frame', '#b-sort'].forEach(s => $(s).onchange = () => { browse.shown = 24; drawBrowse(); });
+    $('#b-clear').onclick = () => {
+      Object.assign(browse, { s: '', e: '', a: '', shown: 24 });
+      $('#b-type').value = ''; $('#b-frame').value = '';
+      drawBrowse();
+    };
+    $('#b-more').onclick = () => { browse.shown += 48; drawBrowse(); };
+    drawBrowse();
+  }
+
+  function drawBrowse() {
+    const all = state.index;
+    browse.type = $('#b-type').value;
+    browse.sort = $('#b-sort').value;
+    // Frames depend on the other filters, so the list only offers ones that can match
+    const pre = all.filter(w => (!browse.s || w.s === browse.s) && (!browse.e || w.e === browse.e) &&
+      (!browse.a || w.a === browse.a) && (!browse.type || w.type === browse.type));
+    const frames = [...new Set(pre.map(w => w.f).filter(Boolean))].sort();
+    const fSel = $('#b-frame');
+    const curFrame = frames.includes(fSel.value) ? fSel.value : (frames.includes(browse.frame) ? browse.frame : '');
+    fSel.innerHTML = '<option value="">All frames</option>' + frames.map(v => `<option ${v === curFrame ? 'selected' : ''}>${esc(v)}</option>`).join('');
+    browse.frame = curFrame;
+    try { localStorage.setItem(BROWSE_KEY, JSON.stringify({ s: browse.s, e: browse.e, a: browse.a, type: browse.type, frame: browse.frame, sort: browse.sort })); } catch {}
+
+    document.querySelectorAll('.b-group').forEach(g => g.querySelectorAll('button').forEach(b =>
+      b.setAttribute('aria-pressed', String(browse[g.dataset.f] === b.dataset.v))));
+
+    const rows = pre.filter(w => !curFrame || w.f === curFrame);
+    const ui = { all: 0, pve: 1, pvp: 2 }[browse.sort];
+    const use = w => (ui === undefined ? 0 : w.u?.[ui] || 0);
+    if (browse.sort === 'name') rows.sort((a, b) => a.name.localeCompare(b.name));
+    else if (browse.sort === 'rolls') rows.sort((a, b) => (b.n || 0) - (a.n || 0) || a.name.localeCompare(b.name));
+    else rows.sort((a, b) => use(b) - use(a) || (b.n || 0) - (a.n || 0) || a.name.localeCompare(b.name));
+
+    const how = { all: 'ranked by how often players use them', pve: 'ranked by PvE use', pvp: 'ranked by PvP use', rolls: 'ranked by recommended rolls', name: 'A to Z' }[browse.sort];
+    $('#b-count').textContent = rows.length
+      ? `${rows.length.toLocaleString()} ${rows.length === 1 ? 'weapon matches' : 'weapons match'}, ${how}.` : 'No weapons match these filters.';
+    const ranked = ui !== undefined;
+    $('#b-list').innerHTML = rows.slice(0, browse.shown).map((w, i) => {
+      const meta = [w.type, w.f].filter(Boolean).join(' · ');
+      const tags = [w.e && `<span class="b-el" data-el="${esc(w.e)}">${esc(w.e)}</span>`, w.a && `<span>${esc(w.a)}</span>`].filter(Boolean).join('');
+      const right = ranked ? (use(w) ? `#${i + 1}` : '') : browse.sort === 'rolls' && w.n ? `${w.n} rolls` : '';
+      return `<li><a href="/w/${encodeURIComponent(w.id)}/">` +
+        (w.icon ? `<img src="${BUNGIE + w.icon}" alt="" loading="lazy" width="44" height="44">` : '<span></span>') +
+        `<span class="b-main"><span class="pn">${esc(w.name)}</span><span class="pt">${esc(meta)}</span><span class="b-tags">${tags}</span></span>` +
+        `<span class="pr">${right}</span></a></li>`;
+    }).join('');
+    $('#b-more').hidden = rows.length <= browse.shown;
+    $('#b-more').textContent = `Show more (${(rows.length - browse.shown).toLocaleString()} left)`;
   }
 
   async function loadWeapon(id, picksFromUrl, availFromUrl) {
