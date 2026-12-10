@@ -284,6 +284,11 @@ async function main() {
       : fetch(WISHLIST_URL).then(r => { if (!r.ok) throw new Error(`Wish list ${r.status}`); return r.text(); }),
   ]);
 
+  // Damage type, slot and ammo, the way the game's vault filters them
+  const ELEMENTS = { 1: 'Kinetic', 2: 'Arc', 3: 'Solar', 4: 'Void', 6: 'Stasis', 7: 'Strand' };
+  const SLOTS = { 1498876634: 'Kinetic', 2465295065: 'Energy', 953998645: 'Power' };
+  const AMMO = { 1: 'Primary', 2: 'Special', 3: 'Heavy' };
+
   // Group every random-roll weapon by name (reissues share a name)
   const groups = new Map();
   const hashToGroup = new Map();
@@ -305,6 +310,9 @@ async function main() {
         icon: item.displayProperties.icon || '',
         screenshot: item.screenshot || '',
         frame: frameName(item, items),
+        element: ELEMENTS[item.defaultDamageType] || '',
+        slot: SLOTS[item.inventory?.bucketTypeHash] || '',
+        ammo: AMMO[item.equippingBlock?.ammoType] || '',
         stats: weaponStats(item, items, statDefs, statGroups),
         columns: cols,
         sockets: {},
@@ -571,6 +579,9 @@ async function main() {
       hash: g.hashes[g.hashes.length - 1],
       vendors: [...g.vendors].slice(0, 8),
       frame: g.frame || '',
+      element: g.element || '',
+      slot: g.slot || '',
+      ammo: g.ammo || '',
       stats: g.stats || null,
       history: weaponHistory(id),
       estimated: g.estimated || null,
@@ -583,6 +594,10 @@ async function main() {
       ...(g.estimated ? { est: 1 } : {}),
       ...(g.craftable ? { c: 1 } : {}),
       ...(g.frame ? { f: g.frame } : {}),
+      // Damage type, slot and ammo, for the weapon finder and inventory filters
+      ...(g.element ? { e: g.element } : {}),
+      ...(g.slot ? { s: g.slot } : {}),
+      ...(g.ammo ? { a: g.ammo } : {}),
       // Copies of this exact gun seen in matches: [all, PvE, PvP]. Used to rank guns of one type.
       ...(ownUse(id) ? { u: ownUse(id) } : {}),
     });
