@@ -27,7 +27,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/style.css?v=4">
+  <link rel="stylesheet" href="/style.css?v=5">
   <script>
     // Bungie sign-in returned to this page instead of the inventory page: pass it along
     if (/[?&]code=/.test(location.search)) location.replace('inventory.html' + location.search);
@@ -69,6 +69,33 @@
       <div id="popular" hidden>
         <h3>Most used right now</h3>
         <ol id="pop-list" class="pop"></ol>
+      </div>
+
+      <div id="browse" class="browse" hidden>
+        <h3>Find a weapon</h3>
+        <p class="b-intro">Filter like your vault, then see which guns players actually use.</p>
+        <div class="b-filters">
+          <div class="b-group" data-f="s" role="group" aria-label="Slot"><span class="b-label">Slot</span></div>
+          <div class="b-group" data-f="e" role="group" aria-label="Damage type"><span class="b-label">Damage</span></div>
+          <div class="b-group" data-f="a" role="group" aria-label="Ammo"><span class="b-label">Ammo</span></div>
+          <div class="b-row">
+            <label class="field"><span>Type</span><select id="b-type"><option value="">All types</option></select></label>
+            <label class="field"><span>Frame</span><select id="b-frame"><option value="">All frames</option></select></label>
+            <label class="field"><span>Rank by</span>
+              <select id="b-sort">
+                <option value="all">Most used overall</option>
+                <option value="pve">Most used in PvE</option>
+                <option value="pvp">Most used in PvP</option>
+                <option value="rolls">Most recommended rolls</option>
+                <option value="name">Name</option>
+              </select>
+            </label>
+            <button type="button" id="b-clear" class="ghost">Clear</button>
+          </div>
+        </div>
+        <p id="b-count" class="b-count"></p>
+        <ol id="b-list" class="b-list"></ol>
+        <button type="button" id="b-more" class="ghost b-more" hidden>Show more</button>
       </div>
 
       <div id="by-type" hidden>
